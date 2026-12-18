@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Deny Everything: The Cat on the Keyboard.
+"""Deny Everything: The Cat on the Keyboard — att2.
 
-One paw raised in solemn denial, the other paw (and the tail tip)
-still planted on the keyboard, gibberish glowing on the screen behind.
+The cat is sprawled in a loaf ON TOP of the keyboard, belly
+squashing the keys, one paw shrugging palm-up in denial while the
+other paw is still pressing the giant orange ENTER key. The screen
+above is fully visible and gives it away: a row of typed gibberish,
+a tuna can, "x999", and a fat green confirmation check. It just
+ordered 999 cans of tuna, and it is denying everything.
 
-Pure Python standard library only. The scene is rasterised with
-hand-written primitives at 2x supersampling, box-downsampled for
-anti-aliasing, and encoded as PNG with a hand-written encoder
-(zlib + struct). No Pillow, no third-party imports.
+Pure Python standard library only. Hand-written rasteriser at 2x
+supersampling, box-downsampled, hand-written PNG encoder. The few
+letters (gibberish, x999, ENTER) are a hand-drawn 5x7 bitmap font,
+drawn huge so they read at thumbnail size.
 """
 
 import math
@@ -16,41 +20,77 @@ import struct
 import zlib
 
 W = H = 1024
-SS = 2                      # supersampling factor
-SW, SH = W * SS, H * SS     # internal raster size
+SS = 2
+SW, SH = W * SS, H * SS
 
 # ---------------------------------------------------------------- palette
-WALL_TOP = (24, 42, 66)
-WALL_BOT = (13, 24, 42)
-GLOW = (86, 178, 205)
-BEZEL = (26, 30, 40)
-BEZEL_EDGE = (58, 68, 88)
-SCREEN = (214, 242, 240)
-SCREEN_SHADE = (178, 222, 224)
-INK = (43, 64, 84)
-INK_SOFT = (104, 140, 160)
-SEND_ORANGE = (245, 124, 32)
-SEND_DARK = (204, 88, 16)
-DESK = (74, 52, 44)
-DESK_DARK = (52, 36, 31)
-KB_BODY = (38, 42, 56)
-KB_EDGE = (92, 104, 132)
-KEY = (226, 232, 242)
-KEY_SHADE = (176, 188, 208)
-KEY_DARK = (64, 74, 96)
-OUTLINE = (74, 40, 24)
-FUR = (238, 150, 62)
-FUR_DARK = (205, 108, 38)
-FUR_DEEP = (168, 78, 28)
-FUR_LIGHT = (252, 214, 160)
-CREAM = (255, 240, 216)
-PINK = (246, 150, 158)
-PINK_DEEP = (226, 104, 122)
-NOSE = (214, 92, 104)
-EYE_WHITE = (255, 252, 244)
-IRIS = (64, 140, 92)
-PUPIL = (22, 20, 24)
+WALL_TOP = (255, 238, 205)
+WALL_BOT = (250, 214, 165)
+BEZEL = (31, 58, 74)
+BEZEL_EDGE = (58, 98, 116)
+SCREEN = (225, 248, 246)
+SCREEN_SHADE = (190, 232, 230)
+INK = (38, 64, 84)
+INK_SOFT = (110, 150, 166)
+GREEN = (46, 178, 96)
+GREEN_DARK = (30, 140, 72)
+ORANGE = (245, 124, 32)
+ORANGE_DARK = (204, 88, 16)
+CAN_BLUE = (66, 150, 200)
+CAN_DARK = (42, 108, 152)
+CAN_LABEL = (255, 246, 220)
+DESK = (196, 138, 92)
+KB_BODY = (44, 56, 76)
+KB_EDGE = (96, 116, 144)
+KEY = (240, 244, 250)
+KEY_SHADE = (186, 198, 218)
+KEY_DARK = (84, 98, 122)
+OUTLINE = (84, 48, 28)
+FUR = (242, 156, 66)
+FUR_DARK = (208, 112, 40)
+FUR_DEEP = (172, 82, 30)
+FUR_LIGHT = (253, 218, 166)
+CREAM = (255, 244, 222)
+PINK = (247, 156, 164)
+PINK_DEEP = (228, 108, 126)
+NOSE = (216, 96, 108)
+EYE_WHITE = (255, 253, 246)
+IRIS = (52, 138, 92)
+PUPIL = (24, 22, 26)
 WHITE = (255, 255, 255)
+SWEAT = (96, 190, 235)
+
+# ------------------------------------------------------------- bitmap font
+# 5x7 glyphs, rows top to bottom, '#' = filled cell.
+GLYPHS = {
+    "a": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    "s": [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+    "d": ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+    "f": ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+    "g": [".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."],
+    "h": ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    "j": ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
+    "k": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
+    "l": ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
+    ";": [".....", "..#..", "..#..", ".....", "..#..", "..#..", ".#..."],
+    "q": [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
+    "w": ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"],
+    "e": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+    "r": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+    "t": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+    "y": ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+    "u": ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    "i": [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    "o": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    "p": ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
+    "x": ["#...#", ".#.#.", "..#..", "..#..", "..#..", ".#.#.", "#...#"],
+    "9": [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+    "E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+    "N": ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"],
+    "T": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+    "R": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+    " ": ["....."] * 7,
+}
 
 
 class Canvas:
@@ -59,7 +99,6 @@ class Canvas:
     def __init__(self):
         self.buf = bytearray(SW * SH * 3)
 
-    # -- low level -----------------------------------------------------
     def _span(self, y, x0, x1, color):
         if y < 0 or y >= SH:
             return
@@ -88,7 +127,6 @@ class Canvas:
             buf[i + 1] = int(buf[i + 1] * ia + g * alpha)
             buf[i + 2] = int(buf[i + 2] * ia + b * alpha)
 
-    # -- primitives (all inputs in final-image coordinates) ------------
     def rect(self, x0, y0, x1, y1, color):
         for y in range(int(y0 * SS), int(y1 * SS) + 1):
             self._span(y, int(x0 * SS), int(x1 * SS), color)
@@ -146,7 +184,6 @@ class Canvas:
             self.circle(cx, cy, r, color)
 
     def thick_line(self, x0, y0, x1, y1, width, color, alpha=1.0):
-        """Capsule: polygon body plus round caps."""
         dx, dy = x1 - x0, y1 - y0
         length = math.hypot(dx, dy) or 1.0
         nx, ny = -dy / length * width / 2.0, dx / length * width / 2.0
@@ -167,256 +204,229 @@ class Canvas:
             pts.append((cx + rx * math.cos(a), cy + ry * math.sin(a)))
         self.polyline(pts, width, color, alpha)
 
+    def text(self, s, x, y, cell, color):
+        """Bitmap text; (x, y) is the top-left, cell = pixel size."""
+        cx = x
+        for ch in s:
+            glyph = GLYPHS[ch]
+            for row_i, row in enumerate(glyph):
+                for col_i, mark in enumerate(row):
+                    if mark == "#":
+                        self.rect(cx + col_i * cell, y + row_i * cell,
+                                  cx + (col_i + 1) * cell - 1,
+                                  y + (row_i + 1) * cell - 1, color)
+            cx += 6 * cell
+        return cx - cell
+
 
 # ------------------------------------------------------------------- scene
 def draw_room(c):
     c.gradient(0, H, WALL_TOP, WALL_BOT)
-    # soft screen glow halo
-    for r, a in ((560, 0.10), (470, 0.12), (390, 0.14)):
-        c.ellipse(512, 320, r, r * 0.72, GLOW, alpha=a)
-    # desk
-    c.polygon([(0, 806), (1024, 806), (1024, 1024), (0, 1024)], DESK)
-    c.rect(0, 806, 1024, 818, DESK_DARK)
+    # warm desk band at the very bottom, behind the keyboard slab
+    c.rect(0, 952, 1024, 1024, DESK)
+
+
+def draw_tuna_can(c, cx, cy):
+    """Big tuna can: silver-blue body, cream label, fish silhouette."""
+    # body
+    c.rounded_rect(cx - 92, cy - 78, cx + 92, cy + 92, 26, CAN_DARK)
+    c.rounded_rect(cx - 92, cy - 88, cx + 92, cy + 82, 26, CAN_BLUE)
+    # lid: pale ellipse with a pull ring
+    c.ellipse(cx, cy - 84, 92, 26, (214, 228, 238))
+    c.ellipse(cx, cy - 84, 70, 17, (178, 198, 214))
+    c.arc(cx + 34, cy - 92, 20, 13, 0, math.pi * 2, 7, (140, 160, 178))
+    # label band
+    c.rect(cx - 92, cy - 34, cx + 92, cy + 52, CAN_LABEL)
+    c.rect(cx - 92, cy - 34, cx + 92, cy - 24, ORANGE)
+    c.rect(cx - 92, cy + 42, cx + 92, cy + 52, ORANGE)
+    # fish silhouette on the label: body + tail + eye
+    c.ellipse(cx - 8, cy + 9, 52, 24, CAN_DARK)
+    c.polygon([(cx + 36, cy + 9), (cx + 74, cy - 16), (cx + 74, cy + 34)],
+              CAN_DARK)
+    c.circle(cx - 38, cy + 2, 6, WHITE)
+    # shine
+    c.ellipse(cx - 66, cy, 9, 68, WHITE, alpha=0.35)
 
 
 def draw_monitor(c):
-    # stand (mostly hidden behind the cat, edges peek out)
-    c.polygon([(462, 566), (562, 566), (592, 700), (432, 700)], BEZEL)
-    c.ellipse(512, 712, 190, 26, BEZEL)
-    # bezel + screen
-    c.rounded_rect(96, 58, 928, 578, 34, BEZEL_EDGE)
-    c.rounded_rect(104, 66, 920, 570, 30, BEZEL)
-    c.rounded_rect(130, 92, 894, 532, 18, SCREEN)
-    c.polygon([(130, 400), (894, 300), (894, 532), (130, 532)],
-              SCREEN_SHADE, alpha=0.45)
-    # window dots
+    # stand peeking out behind the cat
+    c.polygon([(462, 452), (562, 452), (596, 580), (428, 580)], BEZEL)
+    c.ellipse(512, 592, 200, 26, BEZEL)
+    # bezel + screen, fully visible above the cat
+    c.rounded_rect(56, 32, 968, 462, 36, BEZEL_EDGE)
+    c.rounded_rect(64, 40, 960, 454, 32, BEZEL)
+    c.rounded_rect(90, 66, 934, 428, 20, SCREEN)
+    c.polygon([(90, 330), (934, 240), (934, 428), (90, 428)],
+              SCREEN_SHADE, alpha=0.5)
+    # window dots + address bar
     for i, col in enumerate(((238, 108, 96), (246, 190, 84), (110, 200, 130))):
-        c.circle(162 + i * 34, 120, 10, col)
-    c.rounded_rect(300, 110, 560, 130, 10, INK_SOFT)
-
-    # gibberish rows: squiggly "typed" lines, denser at the edges where
-    # the cat's head does not cover them
-    rows = [
-        (162, [(150, 210), (368, 150), (540, 190), (748, 120)]),
-        (196, [(150, 130), (300, 220), (700, 170)]),
-        (230, [(150, 250), (650, 110), (782, 90)]),
-        (264, [(150, 90), (260, 160), (640, 230)]),
-        (298, [(150, 190), (700, 150)]),
-        (332, [(150, 120), (290, 90), (660, 200)]),
-        (366, [(150, 220), (690, 180)]),
-        (400, [(150, 150), (320, 110), (640, 130), (790, 80)]),
-        (434, [(150, 200), (680, 190)]),
-        (468, [(150, 110), (280, 170), (700, 160)]),
-    ]
-    for ri, (y, segs) in enumerate(rows):
-        for si, (x, length) in enumerate(segs):
-            col = INK if (ri + si) % 3 else INK_SOFT
-            # wavy line made of short strokes, like frantic paw-typing
-            pts = []
-            steps = max(4, length // 14)
-            for i in range(steps + 1):
-                pts.append((x + length * i / steps,
-                            y + 5 * math.sin(i * 1.7 + ri * 2.3 + si)))
-            c.polyline(pts, 9, col)
-    # blinking cursor block after the last gibberish
-    c.rect(858, 452, 878, 486, SEND_ORANGE)
-
-    # big send button, top right: orange disc + white paper plane
-    c.circle(812, 168, 62, SEND_DARK)
-    c.circle(812, 160, 62, SEND_ORANGE)
-    c.polygon([(778, 160), (852, 128), (820, 196), (806, 172)], WHITE)
-    c.polygon([(806, 172), (820, 196), (812, 164)], (255, 226, 200))
-    # little "sent" motion ticks
-    for dx, dy in ((-84, -34), (-92, 4), (-80, 40)):
-        c.thick_line(812 + dx, 160 + dy, 812 + dx + 26, 160 + dy, 9,
-                     SEND_ORANGE)
+        c.circle(122 + i * 36, 94, 11, col)
+    c.rounded_rect(268, 82, 640, 106, 12, INK_SOFT)
+    # the gibberish it typed, huge and readable
+    c.text("asdfghjkl;;;;", 110, 128, 10, INK)
+    c.rect(898, 128, 918, 192, ORANGE)          # cursor block
+    # the damning order: tuna can, x999, green confirmation check
+    draw_tuna_can(c, 238, 310)
+    c.text("x999", 372, 224, 17, INK)
+    c.circle(876, 316, 62, GREEN_DARK)
+    c.circle(876, 309, 62, GREEN)
+    c.polyline([(842, 312), (868, 340), (914, 276)], 23, WHITE)
 
 
 def draw_keyboard(c):
-    # trapezoid slab in the foreground
-    c.polygon([(120, 772), (904, 772), (1006, 1024), (18, 1024)], KB_EDGE)
-    c.polygon([(128, 764), (896, 764), (992, 1012), (32, 1012)], KB_BODY)
-    # key grid with perspective: rows widen and grow toward the viewer
-    row_specs = [
-        (788, 820, 13),
-        (832, 870, 13),
-        (884, 928, 12),
-        (942, 992, 11),
-    ]
-    for ri, (yt, yb, count) in enumerate(row_specs):
-        # horizontal extent of the slab at this row (trapezoid edges)
+    # huge slab filling the foreground; the cat lies ON it
+    c.polygon([(56, 636), (968, 636), (1024, 1024), (0, 1024)], KB_EDGE)
+    c.polygon([(64, 628), (960, 628), (1012, 1012), (12, 1012)], KB_BODY)
+    rows = [(648, 722, 12), (734, 816, 12), (828, 918, 11), (930, 1002, 10)]
+    for ri, (yt, yb, count) in enumerate(rows):
         def edge_x(y, left):
-            t = (y - 764) / 248.0
-            return (128 - 96 * t) if left else (896 + 96 * t)
-        lx = edge_x((yt + yb) / 2, True) + 26
-        rx = edge_x((yt + yb) / 2, False) - 26
+            t = (y - 628) / 384.0
+            return (64 - 52 * t) if left else (960 + 52 * t)
+        lx = edge_x((yt + yb) / 2, True) + 24
+        rx = edge_x((yt + yb) / 2, False) - 24
         slot = (rx - lx) / count
         for ki in range(count):
-            kx0 = lx + ki * slot + 4
-            kx1 = lx + (ki + 1) * slot - 4
-            # the space bar row: merge the middle keys
-            if ri == 3 and 3 <= ki <= 7:
+            kx0 = lx + ki * slot + 5
+            kx1 = lx + (ki + 1) * slot - 5
+            if ri == 3 and 3 <= ki <= 6:        # space bar
                 if ki > 3:
                     continue
-                kx1 = lx + 8 * slot - 4
-            c.rounded_rect(kx0, yt + 5, kx1, yb, 7, KEY_SHADE)
-            c.rounded_rect(kx0, yt, kx1, yb - 5, 7, KEY)
-            # letter-ish mark (a dash, no readable text)
-            mx = (kx0 + kx1) / 2
+                kx1 = lx + 7 * slot - 5
+            c.rounded_rect(kx0, yt + 6, kx1, yb, 9, KEY_SHADE)
+            c.rounded_rect(kx0, yt, kx1, yb - 6, 9, KEY)
             if not (ri == 3 and ki == 3):
-                c.thick_line(mx - 8, (yt + yb) / 2, mx + 8, (yt + yb) / 2,
-                             6, KEY_DARK)
+                mx = (kx0 + kx1) / 2
+                c.thick_line(mx - 10, (yt + yb) / 2 - 6,
+                             mx + 10, (yt + yb) / 2 - 6, 7, KEY_DARK)
+    # two keys popped loose and tilted beside where the belly lands
+    for (cx, cy, ang) in ((150, 700, -0.5), (884, 692, 0.55)):
+        pts = []
+        for (dx, dy) in ((-38, -26), (38, -26), (38, 26), (-38, 26)):
+            pts.append((cx + dx * math.cos(ang) - dy * math.sin(ang),
+                        cy + dx * math.sin(ang) + dy * math.cos(ang)))
+        c.polygon([(x, y + 7) for x, y in pts], KEY_SHADE)
+        c.polygon(pts, KEY)
+        c.thick_line(cx - 12, cy, cx + 12, cy, 7, KEY_DARK)
 
 
 def draw_cat_body(c):
-    # tail curling in from the left, tip landing on the keys (drawn later
-    # over the keyboard); here just the part behind the body
-    c.polyline([(300, 760), (180, 800), (120, 872)], 64, OUTLINE)
-    c.polyline([(300, 760), (180, 800), (120, 872)], 50, FUR)
-    # body: big rounded mass behind the keyboard
-    c.ellipse(512, 800, 318, 300, OUTLINE)
-    c.ellipse(512, 792, 306, 292, FUR)
-    # chest bib
-    c.ellipse(512, 800, 168, 210, CREAM)
-    c.ellipse(512, 760, 120, 150, FUR_LIGHT, alpha=0.55)
-    # body side stripes
-    for sx, flip in ((268, 1), (756, -1)):
-        for i in range(3):
-            y = 690 + i * 62
-            c.arc(sx, y, 66, 30, -0.5 if flip > 0 else math.pi - 0.6,
-                  0.6 if flip > 0 else math.pi + 0.5, 17, FUR_DARK)
+    # tail curling over the right-hand keys, striped, tip on the keys
+    c.polyline([(820, 700), (936, 760), (952, 856), (896, 916)],
+               62, OUTLINE)
+    c.polyline([(820, 700), (936, 760), (952, 856), (896, 916)],
+               48, FUR)
+    for x, y in ((930, 796), (948, 852), (928, 896)):
+        c.thick_line(x - 20, y - 10, x + 16, y + 14, 15, FUR_DARK)
+    # loaf body sprawled across the keyboard, belly squashing keys
+    c.ellipse(548, 726, 372, 196, OUTLINE)
+    c.ellipse(548, 716, 360, 186, FUR)
+    # squashed-key shadows under the belly edge
+    c.ellipse(548, 884, 330, 40, KB_BODY, alpha=0.45)
+    # cream chest/belly front
+    c.ellipse(500, 790, 216, 118, CREAM)
+    c.ellipse(500, 756, 150, 84, FUR_LIGHT, alpha=0.55)
+    # back stripes
+    for dx in (-210, -110, 0, 110, 210):
+        c.arc(548 + dx, 612, 44, 62, math.pi * 1.15, math.pi * 1.85,
+              19, FUR_DARK)
+    # haunch curve on the right
+    c.arc(790, 736, 96, 118, -1.1, 1.2, 17, FUR_DARK)
 
 
 def draw_head(c):
-    # flattened ears, swept sideways in guilty alarm
+    # ears flattened sideways in guilty alarm
     for flip in (1, -1):
-        cx = 512 + flip * 252
-        ear = [(512 + flip * 150, 268), (512 + flip * 392, 196),
-               (512 + flip * 402, 300), (512 + flip * 268, 392)]
-        c.polygon([(x + flip * 8, y + 6) for x, y in ear], OUTLINE)
+        ear = [(330 + flip * 118, 392), (330 + flip * 306, 330),
+               (330 + flip * 312, 436), (330 + flip * 196, 512)]
+        c.polygon([(x + flip * 7, y + 6) for x, y in ear], OUTLINE)
         c.polygon(ear, FUR)
-        inner = [(512 + flip * 205, 282), (512 + flip * 352, 232),
-                 (512 + flip * 356, 296), (512 + flip * 262, 352)]
+        inner = [(330 + flip * 162, 406), (330 + flip * 268, 362),
+                 (330 + flip * 272, 428), (330 + flip * 198, 482)]
         c.polygon(inner, PINK)
-        c.polygon([(512 + flip * 352, 232), (512 + flip * 392, 196),
-                   (512 + flip * 402, 300), (512 + flip * 356, 296)],
-                   FUR_DARK)
-    # head
-    c.ellipse(512, 452, 316, 272, OUTLINE)
-    c.ellipse(512, 444, 304, 262, FUR)
-    # cheek fluff tufts
-    for flip in (1, -1):
-        for i, dy in enumerate((-30, 36, 100)):
-            base_x = 512 + flip * 282
-            c.polygon([(base_x, 470 + dy),
-                       (base_x + flip * 66, 500 + dy),
-                       (base_x - flip * 6, 536 + dy)], FUR)
-    # forehead stripes
-    for dx, tilt in ((-118, -0.35), (-42, -0.12), (42, 0.12), (118, 0.35)):
-        c.thick_line(512 + dx, 206, 512 + dx + tilt * 60, 292, 24, FUR_DARK)
-    for flip in (1, -1):
-        c.arc(512 + flip * 238, 380, 58, 92,
-              -1.2 if flip > 0 else math.pi - 0.5,
-              0.5 if flip > 0 else math.pi + 1.2, 18, FUR_DARK)
+    # head, big and turned to the viewer
+    c.ellipse(330, 548, 218, 188, OUTLINE)
+    c.ellipse(330, 540, 207, 178, FUR)
+    for flip in (1, -1):                        # cheek tufts
+        for dy in (-16, 44, 100):
+            bx = 330 + flip * 192
+            c.polygon([(bx, 560 + dy), (bx + flip * 52, 586 + dy),
+                       (bx - flip * 4, 618 + dy)], FUR)
+    for dx, tilt in ((-84, -0.3), (-28, -0.1), (28, 0.1), (84, 0.3)):
+        c.thick_line(330 + dx, 382, 330 + dx + tilt * 44, 452, 20, FUR_DARK)
     # muzzle
-    c.ellipse(512, 588, 168, 104, CREAM)
-    c.ellipse(512, 566, 120, 74, FUR_LIGHT, alpha=0.6)
-
-    # wide innocent eyes, staring straight at the viewer
+    c.ellipse(330, 648, 122, 76, CREAM)
+    # huge innocent eyes, pupils slid up-and-away: caught, not looking
     for flip in (1, -1):
-        ex = 512 + flip * 128
-        c.ellipse(ex, 438, 76, 92, OUTLINE)
-        c.ellipse(ex, 434, 68, 84, EYE_WHITE)
-        c.ellipse(ex, 442, 46, 62, IRIS)
-        c.ellipse(ex, 446, 27, 44, PUPIL)
-        c.circle(ex - 16, 414, 15, WHITE)
-        c.circle(ex + 18, 472, 8, WHITE)
-        # raised, pleading brow arc
-        c.arc(ex, 396, 78, 66, math.pi * 1.18, math.pi * 1.82, 15, FUR_DEEP)
-
-    # nose + tiny denying "o" mouth (the pout of innocence)
-    c.polygon([(484, 548), (540, 548), (512, 580)], NOSE)
-    c.thick_line(492, 554, 512, 572, 7, PINK_DEEP)
-    c.ellipse(512, 618, 30, 36, OUTLINE)
-    c.ellipse(512, 618, 21, 27, (122, 52, 52))
-    c.ellipse(512, 632, 13, 12, PINK_DEEP)
-    # chin tremble ticks
-    for dx in (-58, 58):
-        c.thick_line(512 + dx, 636, 512 + dx * 1.18, 660, 8, FUR_DEEP)
-
+        ex = 330 + flip * 92
+        c.ellipse(ex, 532, 58, 70, OUTLINE)
+        c.ellipse(ex, 528, 51, 63, EYE_WHITE)
+        c.ellipse(ex + 16, 512, 34, 46, IRIS)
+        c.ellipse(ex + 19, 510, 19, 33, PUPIL)
+        c.circle(ex + 6, 492, 11, WHITE)
+        c.circle(ex + 30, 536, 6, WHITE)
+        c.arc(ex, 492, 60, 50, math.pi * 1.18, math.pi * 1.82, 13, FUR_DEEP)
+    # nose + tiny denying "o" mouth
+    c.polygon([(310, 618), (350, 618), (330, 642)], NOSE)
+    c.ellipse(330, 676, 23, 27, OUTLINE)
+    c.ellipse(330, 676, 15, 20, (122, 52, 52))
+    c.ellipse(330, 686, 9, 9, PINK_DEEP)
     # whiskers
     for flip in (1, -1):
-        for i, (dy, droop) in enumerate(((-26, -34), (2, 2), (30, 40))):
-            x0 = 512 + flip * 120
-            x1 = 512 + flip * 368
-            mid = (512 + flip * 250, 566 + dy + droop * 0.4)
-            c.polyline([(x0, 566 + dy), mid, (x1, 566 + dy + droop)],
-                       7, WHITE, alpha=0.92)
+        for dy, droop in ((-18, -26), (4, 2), (26, 32)):
+            x0 = 330 + flip * 88
+            x1 = 330 + flip * 272
+            mid = (330 + flip * 184, 632 + dy + droop * 0.4)
+            c.polyline([(x0, 632 + dy), mid, (x1, 632 + dy + droop)],
+                       6, WHITE, alpha=0.95)
+    # one fat sweat drop: the reaction beat
+    c.polygon([(566, 420), (596, 492), (536, 492)], SWEAT)
+    c.circle(566, 496, 31, SWEAT)
+    c.circle(554, 488, 9, WHITE, alpha=0.85)
 
 
-def draw_raised_paw(c):
-    """Right paw held high, pad to the viewer: swearing innocence."""
-    # arm from shoulder up beside the head
-    c.polyline([(760, 760), (838, 596), (852, 452)], 118, OUTLINE)
-    c.polyline([(760, 760), (838, 596), (852, 452)], 100, FUR)
-    c.arc(824, 600, 52, 40, -0.4, 1.8, 16, FUR_DARK)
-    c.arc(842, 520, 50, 38, -0.4, 1.8, 16, FUR_DARK)
-    # paw: big oval pad facing us, toes on top
-    c.ellipse(856, 372, 96, 112, OUTLINE)
-    c.ellipse(856, 366, 86, 102, FUR)
-    for i, dx in enumerate((-58, -20, 20, 58)):
-        ty = 282 - (14 if i in (1, 2) else 0)
-        c.circle(856 + dx, ty, 30, OUTLINE)
-        c.circle(856 + dx, ty - 3, 24, FUR)
-        c.ellipse(856 + dx, ty - 2, 13, 16, PINK)       # toe beans
-    c.ellipse(856, 392, 46, 40, PINK)                    # main pad
-    c.ellipse(856, 384, 30, 24, PINK_DEEP, alpha=0.55)
-    # solemn sparkle ticks around the oath paw (kept clear of the eyes)
-    for (x, y, dx, dy) in ((716, 240, -28, -20), (972, 300, 28, -12),
-                           (978, 430, 30, 14)):
-        c.thick_line(x, y, x + dx, y + dy, 11, (255, 214, 110))
-
-
-def draw_planted_paws(c):
-    """Left paw pressing a key down; tail tip resting on the keys too."""
-    # tail tip curling onto the right end of the keyboard, striped,
-    # with a rounded dark-ringed tip so it reads as tail, not timber
-    c.polyline([(1024, 946), (952, 916), (884, 900), (838, 910)], 60, OUTLINE)
-    c.polyline([(1024, 946), (952, 916), (884, 900), (838, 910)], 46, FUR)
-    for x, y in ((972, 928), (922, 908), (876, 900)):
-        c.thick_line(x, y - 21, x - 8, y + 21, 15, FUR_DARK)
-    c.circle(834, 912, 26, OUTLINE)
-    c.circle(834, 912, 20, FUR_DARK)
-    c.circle(828, 906, 8, FUR_LIGHT)
-
-    # left foreleg reaching down onto the keyboard
-    c.polyline([(316, 716), (262, 820), (252, 884)], 112, OUTLINE)
-    c.polyline([(316, 716), (262, 820), (252, 884)], 94, FUR)
-    # the key being pressed: sunk and glowing, wider than the paw so
-    # its orange rim stays visible around the toes, impact ticks outside
-    c.rounded_rect(158, 892, 346, 952, 12, SEND_DARK)
-    c.rounded_rect(158, 900, 346, 952, 12, SEND_ORANGE)
-    for (x, y, dx, dy) in ((140, 864, -26, -22), (364, 864, 26, -22),
-                           (132, 918, -30, 6), (372, 918, 30, 6)):
-        c.thick_line(x, y, x + dx, y + dy, 10, (255, 214, 110))
-    # paw flattened over the key, toes splayed
-    c.ellipse(252, 884, 88, 58, OUTLINE)
-    c.ellipse(252, 878, 78, 50, FUR)
-    for dx in (-52, -18, 18, 52):
-        c.ellipse(252 + dx, 912, 20, 24, FUR)
-        c.thick_line(252 + dx, 892, 252 + dx, 908, 6, FUR_DEEP)
-    c.ellipse(252, 862, 44, 26, FUR_LIGHT, alpha=0.7)
+def draw_paws(c):
+    # shrugging paw, palm up beside the head: "who, me?"
+    c.polyline([(196, 700), (128, 600), (118, 512)], 96, OUTLINE)
+    c.polyline([(196, 700), (128, 600), (118, 512)], 80, FUR)
+    c.ellipse(118, 470, 66, 76, OUTLINE)
+    c.ellipse(118, 464, 57, 67, FUR)
+    for dx in (-40, -14, 14, 40):
+        c.circle(118 + dx, 404, 21, OUTLINE)
+        c.circle(118 + dx, 401, 16, FUR)
+        c.ellipse(118 + dx, 402, 9, 11, PINK)
+    c.ellipse(118, 484, 32, 28, PINK)
+    c.ellipse(118, 478, 20, 17, PINK_DEEP, alpha=0.55)
+    # giant orange ENTER key, bottom right, sunk under the other paw
+    c.rounded_rect(676, 884, 976, 1000, 20, ORANGE_DARK)
+    c.rounded_rect(676, 876, 976, 992, 20, ORANGE)
+    c.text("ENTER", 712, 934, 7, WHITE)
+    for (x, y, dx, dy) in ((656, 852, -26, -24), (992, 852, 26, -24),
+                           (648, 936, -30, 4)):
+        c.thick_line(x, y, x + dx, y + dy, 11, (255, 196, 64))
+    # foreleg reaching down, paw flattened on ENTER, toes splayed
+    c.polyline([(700, 790), (770, 844), (820, 880)], 104, OUTLINE)
+    c.polyline([(700, 790), (770, 844), (820, 880)], 88, FUR)
+    c.ellipse(838, 886, 84, 50, OUTLINE)
+    c.ellipse(838, 880, 75, 43, FUR)
+    for dx in (-50, -17, 17, 50):
+        c.ellipse(838 + dx, 908, 19, 20, FUR)
+        c.thick_line(838 + dx, 890, 838 + dx, 904, 6, FUR_DEEP)
+    c.ellipse(838, 866, 42, 22, FUR_LIGHT, alpha=0.7)
+    # front paw tucked at the chest, innocent as you like
+    c.ellipse(430, 872, 72, 44, OUTLINE)
+    c.ellipse(430, 866, 63, 37, FUR)
+    for dx in (-36, 0, 36):
+        c.thick_line(430 + dx, 848, 430 + dx, 872, 6, FUR_DEEP)
 
 
 def render():
     c = Canvas()
     draw_room(c)
-    draw_monitor(c)
-    draw_cat_body(c)
-    draw_head(c)
-    draw_raised_paw(c)
-    draw_keyboard(c)        # keyboard in front of the body
-    draw_planted_paws(c)    # ...but the guilty paws stay on top of it
+    draw_monitor(c)         # screen fully visible, order confirmed
+    draw_keyboard(c)        # keyboard fills the foreground
+    draw_cat_body(c)        # cat loaf sprawled ON the keys
+    draw_head(c)            # denying face turned to the viewer
+    draw_paws(c)            # shrug paw + paw still on ENTER
     return c
 
 
@@ -450,9 +460,9 @@ def encode_png(rgb):
     raw = bytearray()
     stride = W * 3
     for y in range(H):
-        raw.append(0)                       # filter: none
+        raw.append(0)
         raw += rgb[y * stride:(y + 1) * stride]
-    ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)   # 8-bit RGB
+    ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" +
             chunk(b"IHDR", ihdr) +
             chunk(b"IDAT", zlib.compress(bytes(raw), 9)) +
